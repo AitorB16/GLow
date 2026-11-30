@@ -116,6 +116,8 @@ class FlowerClient(fl.client.NumPyClient):
             head_model = copy.deepcopy(self.model)
             load_weights(head_model, unpack_ndarrays(config['head_params']))
             metrics['dist_N'] = json.dumps(softmax_distance(self.model, head_model, self.validationloader, self.num_classes, nature, self.device))
+        if aggregation == 'ubar':  # stage 2: loss on the head's val set
+            metrics['loss_head'] = test(self.model, self.validation_loaders[config['head_cid']], self.num_classes, nature, self.device)[0]
 
         return self.get_parameters({}), self._num_samples(self.trainloader), metrics
 

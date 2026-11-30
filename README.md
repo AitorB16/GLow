@@ -40,7 +40,7 @@ Example file located in [conf/base.yaml](conf/base.yaml) following structure:
 - **num_gossip_iterations:** int (gossip only); pairwise exchange attempts per round
 - **share_with_neighbors:** bool (navg only); neighbours also receive the head's average (False: only the head)
 - **dataset:** str; dataset and its model, select among *'cifar'*, *'mnist'*, *'tiot'*, *'har'*
-- **aggregation:** str (vanilla only); aggragation algorithm, select among *'inplace'*, *'score'*, *'score_validation'*, *'approach_2'*, *'approach_2b'*, *'krum'*, *'trimmed_mean'*
+- **aggregation:** str (vanilla only); aggragation algorithm, select among *'inplace'*, *'score'*, *'score_validation'*, *'approach_2'*, *'approach_2b'*, *'krum'*, *'trimmed_mean'*, *'clipped_gossip'*, *'ubar'*
 - **topology:** str; path to yaml file containing system topology
 - **runtime**: str; path to file describing run time of simulation (nodes going up/down/sl, becoming malicious/random...). A *down* head wastes its round; an *sl* head trains alone (self-learning); down and sl nodes take no part in other heads' rounds. Every node lists *down*, *up*, *malicious*, *random*, *sl* (round lists, may be empty), *status* and *nature*
 - **split_dataset:** str; split dataset among agents, select among *'split_iid_train_common_test'*, *'split_niid_train_common_test'*,*'split_iid_train_iid_test'*, *'split_niid_train_iid_test'*, *'split_niid_train_niid_test'*,

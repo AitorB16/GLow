@@ -13,7 +13,7 @@
 """
 
 from functools import reduce
-from typing import Dict, List, Tuple
+from typing import Dict, List, Optional, Tuple
 
 import numpy as np
 import json
@@ -278,6 +278,48 @@ def aggregate_trimmed_mean(results: Dict[int, FitRes], trim: int = 1) -> NDArray
         stacked = np.sort(np.stack(layers), axis=0)
         params.append(stacked[k:len(models) - k].mean(axis=0).astype(layers[0].dtype))
     return params
+
+
+def aggregate_clipped_gossip(results: Dict[int, FitRes], head_id: int, trim: int = 1) -> NDArrays:
+    """ClippedGossip (He et al. 2022): head + neighbour differences clipped to
+    tau (RMS distance without the `trim` farthest), weighted 1 / (neighbours + 1)."""
+    if head_id not in results:
+        raise ValueError(f"Head {head_id}'s own fit() result is missing.")
+    head = parameters_to_ndarrays(results[head_id].parameters)
+    diffs = {n: [layer - h for layer, h in zip(parameters_to_ndarrays(results[n].parameters), head)]
+             for n in sorted(results) if n != head_id}
+    if not diffs:
+        return head
+    norms = {n: float(np.sqrt(sum(float(np.sum(np.square(d, dtype=np.float64))) for d in diff)))
+             for n, diff in diffs.items()}
+    kept = sorted(norms.values())[:max(1, len(norms) - trim)]
+    tau = float(np.sqrt(np.mean(np.square(kept))))
+    w = 1. / (len(diffs) + 1)
+    params = [h.astype(np.float64) for h in head]
+    for n, diff in diffs.items():
+        scale = w * (min(1., tau / norms[n]) if norms[n] > 0 else 0.)
+        for k, d in enumerate(diff):
+            params[k] += scale * d
+    return [p.astype(h.dtype) for p, h in zip(params, head)]
+
+
+def aggregate_ubar(results: Dict[int, FitRes], head_id: int, losses: Optional[Dict[int, float]], trim: int = 1, alpha: float = 0.5) -> NDArrays:
+    """UBAR (Guo et al. 2021): drop the `trim` farthest neighbours, keep those
+    with loss <= head's (losses None: skip), then alpha * head + (1 - alpha) * mean."""
+    if head_id not in results:
+        raise ValueError(f"Head {head_id}'s own fit() result is missing.")
+    head = parameters_to_ndarrays(results[head_id].parameters)
+    models = {n: parameters_to_ndarrays(results[n].parameters) for n in sorted(results) if n != head_id}
+    if not models:
+        return head
+    dist = {n: sum(float(np.sum(np.square(layer - h, dtype=np.float64))) for layer, h in zip(m, head))
+            for n, m in models.items()}
+    kept = sorted(models, key=dist.get)[:max(1, len(models) - trim)]
+    if losses is not None:
+        better = [n for n in kept if losses[n] <= losses[head_id]]
+        kept = better or [min(kept, key=losses.get)]
+    return [(alpha * h + (1 - alpha) * np.mean([models[n][k] for n in kept], axis=0)).astype(h.dtype)
+            for k, h in enumerate(head)]
 
 
 def weighted_loss_avg(results: List[Tuple[int, float]]) -> float:

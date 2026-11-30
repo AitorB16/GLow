@@ -36,7 +36,7 @@ from flwr.server.client_manager import ClientManager
 from flwr.server.client_proxy import ClientProxy
 from flwr.server.history import History
 
-from flwr_lib_modifications.aggregate import self_learning, aggregate_inplace, aggregate_score, aggregate_score_validation, aggregate_score_centroids_2, aggregate_score_centroids_2b, aggregate_trimmed_mean, aggregate_krum
+from flwr_lib_modifications.aggregate import self_learning, aggregate_inplace, aggregate_score, aggregate_score_validation, aggregate_score_centroids_2, aggregate_score_centroids_2b, aggregate_trimmed_mean, aggregate_clipped_gossip, aggregate_ubar, aggregate_krum
 from flwr.server.strategy.strategy import Strategy
 
 from  flwr.server.criterion import Criterion
@@ -529,6 +529,13 @@ class GLow_vanilla(Strategy):
             aggregated_ndarrays = aggregate_krum(results_by_index, 1, 2)
         elif self.aggregation == 'trimmed_mean':
             aggregated_ndarrays = aggregate_trimmed_mean(results_by_index, 1)
+        elif self.aggregation == 'clipped_gossip':
+            aggregated_ndarrays = aggregate_clipped_gossip(results_by_index, self.selected_head, 1)
+        elif self.aggregation == 'ubar':
+            losses = {n: res.metrics['loss_head'] for n, res in results_by_index.items()}
+            if np.isnan(losses[self.selected_head]):
+                losses = None
+            aggregated_ndarrays = aggregate_ubar(results_by_index, self.selected_head, losses, 1, 0.5)
         elif self.aggregation == 'score':
             aggregated_ndarrays = aggregate_score(results_by_index, self.neigh_metrics[self.selected_head], up_neighbours, self.selected_head)
         elif self.aggregation == 'score_validation':
@@ -540,7 +547,7 @@ class GLow_vanilla(Strategy):
         else:
             raise ValueError(
                 f"Unknown aggregation strategy '{self.aggregation}'. Expected one of: "
-                "'inplace', 'krum', 'trimmed_mean', 'score', 'score_validation', 'approach_2', 'approach_2b'."
+                "'inplace', 'krum', 'trimmed_mean', 'clipped_gossip', 'ubar', 'score', 'score_validation', 'approach_2', 'approach_2b'."
             )
         
         end_event = time.perf_counter()
